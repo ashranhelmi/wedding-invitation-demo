@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Harith &amp; Aleesya — Walimatul Urus (demo)</title>
+<meta name="robots" content="noindex, nofollow">
+
+<!-- Fonts are self-hosted (fonts/*.woff2 + @font-face rules in css/style.css) —
+     Playfair Display (headings), Manrope (body), Gulzar (Arabic), Mea Culpa
+     (couple name script). No Google Fonts CDN link needed. -->
+
+<!-- Tailwind Play CDN — no build step, so this page can be opened directly (file://) or served plainly -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ivory: '#FAF8F4',
+          champagne: '#D8C7B0',
+          gold: '#C9A66B',
+          brown: '#3E352F',
+        },
+        fontFamily: {
+          heading: ['"Playfair Display"', 'serif'],
+          body: ['Manrope', 'sans-serif'],
+          arabic: ['Gulzar', 'serif'],
+          script: ['"Mea Culpa"', 'cursive'],
+        },
+      },
+    },
+  };
+</script>
+
+<!-- Alpine Intersect plugin — must load before Alpine core (plugin registration
+     order requirement). Only used for the sticky nav's visibility (Section 2's
+     x-intersect/x-intersect:leave, driving navVisible). The Sections 3+ content
+     reveal is a separate, custom IntersectionObserver in js/app.js
+     (initSectionReveals) — it needed real scroll-depth math that Alpine's
+     declarative modifiers can't express, see that function's comment. -->
+<script defer src="https://unpkg.com/@alpinejs/intersect@3.15.12/dist/cdn.min.js"></script>
+<script defer src="https://unpkg.com/alpinejs@3.15.12/dist/cdn.min.js"></script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="text-brown font-body antialiased" x-data="weddingApp()" x-init="init()" :class="{ 'no-scroll': !entered }">
+
+<div id="app-shell">
+
+  <!-- Falling petals overlay — viewport-fixed but width-capped/centered to match the
+       shell. z-0 (not a high value) and appears early in the DOM so it stays behind the
+       flower decorations and content (both z-0/z-10 but later in document order) —
+       none of the intervening containers establish their own stacking context, so
+       plain z-index/DOM-order comparison applies across the whole page. -->
+  <div id="petals-container" class="fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm z-0 overflow-hidden pointer-events-none" x-show="entered" x-cloak></div>
+
+  <!-- White wash over the background flowers/petals — z-[5] sits above both (z-0) but
+       below all text/UI content (z-10+), so it dims the decoration without touching
+       readability. Experimental — revert if it doesn't read well live. -->
+  <div class="fixed top-0 bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm z-[5] bg-white/25 pointer-events-none" x-show="entered" x-cloak></div>
+
+  <!-- Background music -->
+  <audio x-ref="bgAudio" src="audio/eternal-promise.m4a" loop preload="none"></audio>
+
+  <!-- "PAGE" 1: Entrance screen — a distinct block from the content below, not just
+       visually but behaviorally (scroll-locked while shown via the `no-scroll` class
+       on <body>, bound above) -->
+  <div
+    id="entrance-screen"
+    x-show="!entered"
+    x-transition:leave="transition ease-in duration-700"
+    x-transition:leave-start="opacity-100"
+    x-transition:leave-end="opacity-0"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-[#EAE2D6]"
+  >
+    <!-- Width-capped to match #app-shell, since this overlay is fixed to the real
+         viewport (not the shell) — see css/style.css note on why -->
+    <div class="relative w-full max-w-sm h-full bg-ivory overflow-hidden flex items-center justify-center px-10">
+      <!-- Top-right corner spray, overflowing past the top/right edge — clipped here -->
+      <img
+        src="reference/flower/flower-top-right-s.webp" alt=""
+        class="absolute -top-5 -right-5 w-28 sm:w-32 pointer-events-none select-none z-0"
+      >
+      <!-- Bottom bouquet, overflowing past the bottom edge — clipped here -->
+      <img
+        src="reference/flower/flower-bot1.webp" alt=""
+        class="absolute -bottom-20 left-1/2 -translate-x-1/2 w-[115%] max-w-none pointer-events-none select-none z-0"
+      >
+      <!-- Same white-wash treatment as the main content, so the entrance screen's
+           flowers are dimmed consistently with every other section -->
+      <div class="absolute inset-0 z-[5] bg-white/25 pointer-events-none"></div>
+
+      <!-- 3-row grid: 1fr / auto / 1fr. The middle row hugs the names' real height
+           (auto) and the two 1fr rows split whatever space is LEFT OVER equally —
+           so the names row's vertical center always lands on the container's exact
+           center, regardless of how much text is above/below it. (The previous
+           attempt anchored the above/below groups a flat 12px from the center line
+           via bottom-1/2/top-1/2 — that assumed the names block had ~0 height, but
+           it's a tall 3-line script-font block, so the flat-offset groups ended up
+           anchored well inside the space the centered names block itself occupies,
+           causing the overlap. Grid's 1fr rows solve this because they measure the
+           names row's actual height first, then divide the remainder — no guessing.)
+           Everything is normal flow now (no position:absolute), so the above/below
+           groups size and align themselves against their own content just like any
+           other flex/grid layout, instead of being positioned "blind" to it. -->
+      <div class="relative z-10 w-full h-full grid grid-rows-[1fr_auto_1fr]">
+        <div class="flex flex-col justify-end items-center text-center pb-3">
+          <p class="font-arabic font-bold text-2xl text-gold mb-1">وليمة العرس</p>
+          <p class="font-body text-[10px] tracking-[0.25em] uppercase text-brown/50">Walimatul Urus</p>
+        </div>
+
+        <div class="text-center">
+          <p class="font-script text-4xl sm:text-5xl text-brown leading-snug">
+            Harith<br>
+            <span class="text-gold text-2xl sm:text-3xl">&amp;</span><br>
+            Aleesya
+          </p>
+        </div>
+
+        <div class="flex flex-col justify-start items-center text-center pt-3">
+          <p class="font-body text-xs tracking-widest uppercase text-brown/60">Sabtu, 12 Jun 2027</p>
+          <button
+            @click="enter()"
+            class="mt-8 rounded-full bg-champagne/40 px-8 py-2 font-body text-sm tracking-widest uppercase text-brown hover:bg-champagne/70 transition-colors"
+          >
+            Masuk
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- "PAGE" 2: Main scrollable content — already in place behind the entrance
+       screen, revealed as it fades out on Enter rather than navigated to -->
+  <main>
+
+    <!-- SECTION 2: Post-entry invitation header — deliberately the same content as
+         the entrance screen (Arabic name, transliteration, names, day/date), minus
+         the Masuk button, so it reads as a continuation rather than a new screen.
+         No glass card / no divider images here anymore (moved/removed, see
+         main/decisions.md-equivalent chat history) — this is the "page 2" echo of
+         "page 1", not new content. x-intersect on this section (below) drives the
+         sticky nav's visibility: nav only appears once the guest scrolls past this
+         section into Section 3+. -->
+    <section
+      x-intersect="navVisible = false"
+      x-intersect:leave="navVisible = true"
+      class="section-lock relative flex items-center justify-center px-10"
+    >
+
+      <!-- Decorative flourish, slides down into place on Enter -->
+      <img
+        x-show="entered"
+        x-transition:enter="transition ease-out duration-1000"
+        x-transition:enter-start="-translate-y-full opacity-0"
+        x-transition:enter-end="translate-y-0 opacity-100"
+        src="reference/flower/flower-bot2.webp" alt=""
+        class="absolute -top-[6rem] left-1/2 -translate-x-1/2 w-[110%] max-w-none pointer-events-none select-none z-0"
+      >
+
+      <!-- Bottom-left corner spray — deliberately NOT clipped, allowed to cross down
+           into Section 3 below (this section has no overflow-hidden, unlike the
+           entrance screen, specifically so this bleed isn't cut off). Fades/slides
+           up on Enter, same `entered`-triggered pattern as flower-bot2 above rather
+           than the scroll-based .reveal mechanism used elsewhere — this whole
+           section is already on-screen the moment the entrance overlay fades, so a
+           scroll-triggered reveal would never actually be witnessed (it'd finish
+           playing, hidden behind the still-opaque entrance screen, before the
+           guest ever scrolls). -->
+      <img
+        x-show="entered"
+        x-transition:enter="transition ease-out duration-1000"
+        x-transition:enter-start="translate-y-8 opacity-0"
+        x-transition:enter-end="translate-y-0 opacity-100"
+        src="reference/flower/flower-bot-left1.webp" alt=""
+        class="absolute -bottom-0 -left-5 w-64 pointer-events-none select-none z-0"
+      >
+
+      <!-- Same content as the entrance screen, same `entered`-triggered fade (pure
+           opacity, no translate-y — see prior note) AND the same 1fr/auto/1fr grid
+           structure as the entrance screen (see the long comment there): the names
+           row hugs its real height and the two 1fr rows split the remaining space
+           equally, so the names row's center always lands on this section's exact
+           center regardless of the above/below rows' content. This section has no
+           Masuk button, so the "below" row is shorter than entrance's — but since
+           both 1fr rows just absorb whatever space is left over (not a fixed
+           offset), that missing button no longer shifts where the names sit. -->
+      <div
+        x-show="entered"
+        x-transition:enter="transition ease-out duration-1000 delay-150"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        class="relative z-10 w-full h-full grid grid-rows-[1fr_auto_1fr]"
+      >
+        <div class="flex flex-col justify-end items-center text-center pb-3">
+          <p class="font-arabic font-bold text-2xl text-gold mb-1">وليمة العرس</p>
+          <p class="font-body text-[10px] tracking-[0.25em] uppercase text-brown/50">Walimatul Urus</p>
+        </div>
+
+        <div class="text-center">
+          <p class="font-script text-4xl sm:text-5xl text-brown leading-snug">
+            Harith<br>
+            <span class="text-gold text-2xl sm:text-3xl">&amp;</span><br>
+            Aleesya
+          </p>
+        </div>
+
+        <div class="flex flex-col justify-start items-center text-center pt-3">
+          <p class="font-body text-xs tracking-widest uppercase text-brown/60">Sabtu, 12 Jun 2027</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: Undangan Majlis Perkahwinan -->
+    <section class="section-full relative flex items-center justify-center px-6 py-16">
+      <!-- flower-left-l mirrored (it's drawn for the left edge) and placed on the right instead -->
+      <img
+        src="reference/flower/flower-left-l.webp" alt=""
+        class="absolute -right-20 -bottom-5 -scale-x-100 w-52 pointer-events-none select-none z-0"
+      >
+      <div class="max-w-md w-full text-center relative z-10">
+        <img
+          src="1x/border-h1.webp" alt="" class="reveal mx-auto w-60 mb-6"
+        >
+
+        <!-- Moved here from Section 2's now-removed glass card -->
+        <div
+          class="reveal delay-[100ms] pt-4"
+        >
+          <p class="font-arabic font-bold text-2xl text-gold mb-1">السلام عليكم</p>
+          <p class="font-body text-[10px] tracking-[0.25em] uppercase text-brown/50 mb-4">Assalamualaikum</p>
+        </div>
+
+        <div class="reveal delay-[200ms]">
+          <h2 class="font-heading text-2xl text-brown mb-1">Undangan</h2>
+          <h2 class="font-heading text-2xl text-brown mb-6">Majlis Perkahwinan</h2>
+        </div>
+
+        <p
+          class="reveal delay-[300ms] font-body text-sm text-brown/80 mb-6"
+        >
+          Assalamualaikum wbt &amp; salam sejahtera
+        </p>
+
+        <!-- Host side listed first. All names are fictional (demo). -->
+        <div
+          class="reveal delay-[400ms] font-body text-sm text-brown/90 space-y-1 mb-6"
+        >
+          <p>Pn. Noraini Binti Hassan</p>
+          <p class="text-xs text-brown/60">(Ibu Pengantin Lelaki)</p>
+        </div>
+
+        <div
+          class="reveal delay-[500ms] font-body text-sm text-brown/90 space-y-1 mb-8"
+        >
+          <p>En. Kamal Bin Yusof</p>
+          <p class="text-xs text-brown/60">(Bapa Pengantin Perempuan)</p>
+          <p class="text-gold my-2">&amp;</p>
+          <p>Pn. Haslina Binti Omar</p>
+          <p class="text-xs text-brown/60">(Ibu Pengantin Perempuan)</p>
+        </div>
+
+        <p
+          class="reveal delay-[600ms] font-body text-sm text-brown/80 mb-4 leading-relaxed"
+        >
+          Dengan penuh kesyukuran, kami menjemput<br>
+          Dato' | Datin | Tuan | Puan | Encik | Cik<br>
+          ke majlis perkahwinan anakanda kami
+        </p>
+
+        <p
+          class="reveal delay-[700ms] font-heading text-xl text-brown"
+        >
+          Harith<br>
+          <span class="text-gold text-base">&amp;</span><br>
+          Aleesya
+        </p>
+
+        <img
+          src="1x/border-h1.webp" alt="" class="reveal delay-[800ms] mx-auto w-60 mt-6"
+        >
+      </div>
+    </section>
+
+    <!-- SECTION 4: Event date card -->
+    <section class="section-full relative flex items-center justify-center px-6">
+      <!-- Bigger than the section on purpose — bleeding past the screen width is fine here -->
+      <img
+        src="reference/flower/flower-mid.webp" alt=""
+        class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[130%] max-w-none pointer-events-none select-none z-0"
+      >
+      <div
+        class="reveal glass-card relative z-10 rounded-3xl p-4 text-center w-full max-w-xs"
+      >
+        <p class="font-body text-xs uppercase tracking-widest text-brown/60 mb-3">Tarikh Majlis</p>
+        <p class="font-heading font-bold text-3xl sm:text-4xl text-brown leading-tight">
+          12 Jun 2027
+        </p>
+        <!-- Demo date (fictional couple). Hijri via a tabular-calendar conversion; real dates follow moon sighting. -->
+        <p class="font-body text-sm text-brown/60">7 Muharram 1449H</p>
+        <p class="font-heading font-bold text-lg text-gold mt-1">Sabtu</p>
+      </div>
+    </section>
+
+    <!-- SECTION 5: Lokasi Majlis / Atur Cara Majlis -->
+    <section class="section-full relative flex items-center justify-center px-6 py-16">
+      <img
+        src="reference/flower/flower-top-right-s.webp" alt=""
+        class="absolute -top-5 -right-5 w-28 pointer-events-none select-none z-0"
+      >
+      <!-- Same flower, mirrored, placed at the opposite corner -->
+      <img
+        src="reference/flower/flower-top-right-s.webp" alt=""
+        class="absolute -bottom-5 -left-5 w-28 -scale-100 pointer-events-none select-none z-0"
+      >
+      <div class="max-w-md w-full text-center relative z-10">
+        <img
+          src="1x/border-h1.webp" alt="" class="reveal delay-75 mx-auto w-60 mb-6"
+        >
+
+        <div class="reveal delay-100">
+          <h2 class="font-heading text-xl text-brown mb-2 tracking-wide">LOKASI MAJLIS</h2>
+          <p class="font-body text-sm text-brown/80 mb-8">Dewan Seri Kenanga, Kuala Lumpur</p>
+        </div>
+
+        <h2
+          class="reveal delay-150 font-heading text-xl text-brown mb-4 tracking-wide"
+        >ATUR CARA MAJLIS</h2>
+        <div class="font-body text-sm text-brown/80 space-y-4">
+          <div class="reveal delay-200">
+            <p class="font-semibold">Jamuan Makan</p>
+            <p>11.00 pagi – 4.00 petang</p>
+          </div>
+          <div class="reveal delay-300">
+            <p class="font-semibold">Ketibaan Pengantin</p>
+            <p>12.30 tengah hari</p>
+          </div>
+        </div>
+
+        <img
+          src="1x/border-h1.webp" alt="" class="reveal delay-500 mx-auto w-60 mt-8"
+        >
+      </div>
+    </section>
+
+    <!-- SECTION 6: Wishes carousel -->
+    <section class="section-full relative flex flex-col items-center justify-center px-6 py-16">
+      <img
+        src="1x/border-h1.webp" alt="" class="reveal delay-75 relative z-10 w-60 mb-6"
+      >
+      <h2
+        class="reveal delay-100 relative z-10 font-heading text-2xl text-brown mb-2 text-center"
+      >Ucapan &amp; Doa</h2>
+      <p
+        class="reveal delay-150 relative z-10 font-body text-xs text-brown/60 mb-8 text-center"
+      >Daripada tetamu yang dihargai</p>
+
+      <div
+        class="reveal delay-200 relative z-10 w-full max-w-4xl space-y-4"
+      >
+        <!-- Row 1: scrolls left -->
+        <div class="marquee-row" @mouseenter="pausedRow1 = true" @mouseleave="pausedRow1 = false" @click="pausedRow1 = !pausedRow1">
+          <div class="marquee-track" :class="{ 'paused': pausedRow1 }" :style="`animation-duration: ${row1Duration}s`">
+            <template x-for="(wish, i) in row1Loop" :key="'r1-' + i">
+              <div class="wish-card">
+                <p class="font-body text-sm text-brown/90" x-text="wish.message"></p>
+                <p class="font-heading text-xs text-gold mt-2" x-text="wish.name"></p>
+              </div>
+            </template>
+          </div>
+        </div>
+        <!-- Row 2: scrolls right -->
+        <div class="marquee-row" @mouseenter="pausedRow2 = true" @mouseleave="pausedRow2 = false" @click="pausedRow2 = !pausedRow2">
+          <div class="marquee-track reverse" :class="{ 'paused': pausedRow2 }" :style="`animation-duration: ${row2Duration}s`">
+            <template x-for="(wish, i) in row2Loop" :key="'r2-' + i">
+              <div class="wish-card">
+                <p class="font-body text-sm text-brown/90" x-text="wish.message"></p>
+                <p class="font-heading text-xs text-gold mt-2" x-text="wish.name"></p>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wish submission form -->
+      <form
+        @submit.prevent="submitWish()"
+        class="reveal delay-300 relative z-10 w-full max-w-sm mt-12 space-y-3"
+      >
+        <input
+          type="text" x-model="wishForm.name" placeholder="Nama anda"
+          class="w-full rounded-lg border border-champagne bg-white/60 px-4 py-2 text-sm font-body focus:outline-none focus:ring-1 focus:ring-gold"
+          required
+        >
+        <textarea
+          x-model="wishForm.message" placeholder="Tulis ucapan &amp; doa anda di sini..."
+          rows="3"
+          class="w-full rounded-lg border border-champagne bg-white/60 px-4 py-2 text-sm font-body focus:outline-none focus:ring-1 focus:ring-gold"
+          required
+        ></textarea>
+        <!-- Honeypot: hidden from real guests via CSS, bots often fill every field -->
+        <input type="text" x-model="wishForm.company" name="company" class="hp-field" tabindex="-1" autocomplete="off">
+        <button
+          type="submit"
+          :disabled="submitting"
+          class="w-full rounded-full bg-champagne/40 px-8 py-2 font-body text-sm tracking-widest uppercase text-brown hover:bg-champagne/70 transition-colors disabled:opacity-50"
+        >
+          <span x-show="!submitting">Hantar Ucapan</span>
+          <span x-show="submitting" x-cloak>Menghantar...</span>
+        </button>
+        <p x-show="wishStatus" x-text="wishStatus" x-cloak class="text-xs text-center text-brown/70"></p>
+      </form>
+    </section>
+
+    <!-- SECTION 7: Footer — flower-bot1 lives here but is anchored from the top and
+         allowed to bleed upward, deliberately NOT clipped, so it crosses up into
+         Section 6 above (mirror of the Section 2→3 crossover pattern, just upward
+         instead of downward since Section 7 is the last section). -->
+    <footer class="relative z-10 pt-10 px-6 pb-20 text-center">
+      <img
+        src="reference/flower/flower-bot1.webp" alt=""
+        class="absolute -top-10 left-1/2 -translate-x-1/2 w-[115%] max-w-none pointer-events-none select-none z-0"
+      >
+      <!-- Extra top padding (pt-8) so the Arabic glyphs' taller ascenders/diacritics
+           don't feel cramped against the card edge -->
+      <div
+        class="reveal glass-card relative z-10 rounded-3xl pt-8 px-4 pb-4 max-w-xs mx-auto"
+      >
+        <p class="font-arabic font-bold text-2xl text-gold mb-1">بارك الله فيكما</p>
+        <p class="font-body text-[10px] tracking-[0.25em] uppercase text-brown/50 mb-1">Barakallahu Fikuma</p>
+        <p class="font-body text-[11px] text-brown/60">Semoga Allah memberkati kamu berdua</p>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- Sticky bottom navigation — viewport-fixed, width-capped/centered to match the shell.
+       navVisible is toggled by Section 2's x-intersect/x-intersect:leave (above): the
+       nav stays hidden while Section 2 is on screen and slides up once the guest
+       scrolls past it into Section 3+, hiding again if they scroll back up. -->
+  <nav
+    x-show="entered && navVisible"
+    x-transition:enter="transition ease-out duration-300"
+    x-transition:enter-start="translate-y-full"
+    x-transition:enter-end="translate-y-0"
+    x-transition:leave="transition ease-in duration-200"
+    x-transition:leave-start="translate-y-0"
+    x-transition:leave-end="translate-y-full"
+    x-cloak
+    class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm z-30 bg-gold border-t border-brown/10"
+  >
+    <div class="grid grid-cols-4">
+      <button @click="toggleMusic()" class="nav-btn">
+        <span x-show="!musicPlaying"><i data-lucide="play" class="nav-icon"></i></span>
+        <span x-show="musicPlaying"><i data-lucide="pause" class="nav-icon"></i></span>
+        <span class="nav-label">Muzik</span>
+      </button>
+      <button @click="openPanel('calendar')" class="nav-btn">
+        <i data-lucide="calendar" class="nav-icon"></i>
+        <span class="nav-label">Kalendar</span>
+      </button>
+      <button @click="openPanel('lokasi')" class="nav-btn">
+        <i data-lucide="map-pin" class="nav-icon"></i>
+        <span class="nav-label">Lokasi</span>
+      </button>
+      <button @click="openPanel('contact')" class="nav-btn">
+        <i data-lucide="message-circle" class="nav-icon"></i>
+        <span class="nav-label">Hubungi</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Bottom sheet panels for Calendar / Lokasi / Hubungi -->
+  <div
+    x-show="activePanel"
+    x-cloak
+    @click.self="closePanel()"
+    class="fixed inset-0 z-40 bg-black/30 flex items-end justify-center"
+  >
+    <div
+      x-show="activePanel"
+      x-transition:enter="transition ease-out duration-300"
+      x-transition:enter-start="translate-y-full"
+      x-transition:enter-end="translate-y-0"
+      x-transition:leave="transition ease-in duration-200"
+      x-transition:leave-start="translate-y-0"
+      x-transition:leave-end="translate-y-full"
+      class="bg-ivory w-full max-w-sm rounded-t-3xl p-6 pb-10"
+    >
+      <template x-if="activePanel === 'calendar'">
+        <div>
+          <h3 class="font-heading text-lg text-brown mb-4 text-center">Simpan Tarikh</h3>
+          <div class="grid grid-cols-2 gap-4">
+            <button @click="addToCalendar('google')" class="icon-btn">
+              <img src="https://cdn.simpleicons.org/googlecalendar/4285F4" alt="" class="icon-btn-img">
+              <span class="icon-btn-label">Google Calendar</span>
+            </button>
+            <button @click="addToCalendar('ics')" class="icon-btn">
+              <img src="https://cdn.simpleicons.org/apple/3E352F" alt="" class="icon-btn-img">
+              <span class="icon-btn-label">Apple / Outlook</span>
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="activePanel === 'lokasi'">
+        <div>
+          <h3 class="font-heading text-lg text-brown mb-4 text-center">Navigasi ke Lokasi</h3>
+          <div class="grid grid-cols-2 gap-4">
+            <button @click="openMap('google')" class="icon-btn">
+              <img src="https://cdn.simpleicons.org/googlemaps/34A853" alt="" class="icon-btn-img">
+              <span class="icon-btn-label">Google Maps</span>
+            </button>
+            <button @click="openMap('waze')" class="icon-btn">
+              <img src="https://cdn.simpleicons.org/waze/33CCFF" alt="" class="icon-btn-img">
+              <span class="icon-btn-label">Waze</span>
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <template x-if="activePanel === 'contact'">
+        <div class="space-y-3 text-center">
+          <h3 class="font-heading text-lg text-brown mb-2">Hubungi Kami</h3>
+          <template x-for="poc in contacts" :key="poc.phone">
+            <a
+              :href="waLink(poc.phone)" target="_blank" rel="noopener noreferrer"
+              class="flex items-center justify-center gap-2 rounded-full bg-champagne/40 hover:bg-champagne/70 transition-colors px-6 py-2 font-body text-sm text-brown"
+            >
+              <img src="https://cdn.simpleicons.org/whatsapp/25D366" alt="" class="w-4 h-4">
+              <span x-text="poc.name"></span>
+            </a>
+          </template>
+        </div>
+      </template>
+
+      <button @click="closePanel()" class="mt-4 w-full text-center text-xs text-brown/50 uppercase tracking-widest">Tutup</button>
+    </div>
+  </div>
+
+</div><!-- /#app-shell -->
+
+  <script src="js/app.js"></script>
+  <!-- Lucide: outline icon set used across our other projects. Loaded
+       after app.js so the icons render, then createIcons() swaps every
+       <i data-lucide="..."> placeholder for its inline SVG (copying over any class,
+       e.g. nav-icon, onto the generated svg). Icons that need x-show toggling (the
+       Muzik play/pause pair) are wrapped in a <span x-show>, not placed directly on
+       the <i> itself, so Alpine's binding survives Lucide replacing the inner node. -->
+  <script src="https://unpkg.com/lucide@1.24.0/dist/umd/lucide.min.js"></script>
+  <script>lucide.createIcons();</script>
+</body>
+</html>

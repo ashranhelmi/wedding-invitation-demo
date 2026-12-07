@@ -1,0 +1,303 @@
+/* Self-hosted fonts (replaces the Google Fonts CDN link) — removes a dependency
+   on Google's servers being reachable/unblocked and the IP-to-Google privacy
+   concern of the CDN approach, and avoids the flash-of-invisible-text while a
+   third-party stylesheet + font round-trip completes. Files are the exact same
+   ones Google Fonts itself serves (fetched directly from fonts.gstatic.com),
+   subset here to only the "latin" + "arabic" ranges this site actually uses
+   (no cyrillic/greek/vietnamese) — smaller than the CDN's default multi-subset
+   payload, not just relocated. Manrope/Playfair Display are variable fonts:
+   Google serves ONE file covering the whole weight axis when multiple static
+   weights are requested together, so each weight below reuses the same file —
+   this mirrors exactly what the CDN link was already doing, not a behavior
+   change. Gulzar has no bold face on Google Fonts at all (checked: only a 400
+   weight exists) — the font-bold applied to Arabic text site-wide has always
+   been synthetic/faux bold, self-hosting doesn't change that, just flagging it
+   as a known, pre-existing cosmetic limit of this font choice. */
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/playfair-display-latin-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/playfair-display-latin-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/playfair-display-latin-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/manrope-latin-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/manrope-latin-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/manrope-latin-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/manrope-latin-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Gulzar';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/gulzar-arabic-400.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'Mea Culpa';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/mea-culpa-latin-400.woff2') format('woff2');
+}
+
+[x-cloak] { display: none !important; }
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Outer page backdrop — deliberately distinct from the shell's ivory background so
+   the fixed-width card visibly stands out once the viewport is wider than it (desktop/
+   tablet). On real mobile devices the shell fills the screen so this is barely seen. */
+body {
+  background: #EAE2D6;
+  margin: 0;
+}
+
+/* Body-level scroll lock while the entrance screen is showing — otherwise a guest
+   could scroll the content underneath before clicking Enter and land partway down the
+   page once the entrance fades out. */
+body.no-scroll {
+  overflow: hidden;
+}
+
+/* Mobile-first content shell: fixes the visible width guests actually see (matches the
+   old max-w-sm) and clips any decorative bleed at its edges. The page scrolls normally
+   (this is just a normal block, not its own scroll container) — every element that
+   needs to stay fixed on screen (entrance overlay, sticky nav, petals, modal panels)
+   is `position: fixed` relative to the real viewport and independently caps its own
+   width to match the shell (`max-w-sm` + centering) rather than relying on this shell
+   as a containing block. An earlier version tried making the shell itself the
+   containing block for fixed children via `transform` + internal scrolling — that's a
+   real, well-known CSS technique, but it's fragile in practice on mobile Safari
+   (dynamic toolbar height changes break it), which is exactly what broke the sticky
+   nav. This plain approach has no such edge cases. */
+#app-shell {
+  position: relative;
+  max-width: 24rem; /* ~ Tailwind's max-w-sm */
+  margin: 0 auto;
+  overflow-x: hidden;
+  background: #FAF8F4;
+  border-left: 1px solid #D8C7B0;
+  border-right: 1px solid #D8C7B0;
+  box-shadow: 0 0 60px rgba(62, 53, 47, 0.15);
+}
+
+.section-full {
+  min-height: 100vh;   /* fallback for browsers without dvh support */
+  min-height: 100dvh;
+}
+
+/* Section 2 only: a hard height (not a min-height floor) so its flex-centered
+   text lands at exactly the same y-position as the entrance screen's box, which
+   is `h-full` inside a `fixed inset-0` — i.e. also hard-locked to one viewport,
+   never taller. With .section-full's min-height, Section 2 was free to grow past
+   one screen if its content needed slightly more room, which shifts the centered
+   text down within the first screenful. Deliberately no overflow-hidden here
+   (unlike the entrance box) — flower-bot-left1 still needs to bleed past this
+   section's bottom edge into Section 3 uncropped; a fixed height doesn't stop
+   that (position:absolute children never affect their container's size), only
+   overflow-hidden would. */
+.section-lock {
+  height: 100vh;   /* fallback for browsers without dvh support */
+  height: 100dvh;
+}
+
+/* Scroll-reveal for section content (Sections 2-7). Alpine's Intersect plugin
+   (x-intersect.once, see index.html) adds .reveal-visible the first time each
+   block crosses into the viewport — .once means it never re-hides on scroll-back,
+   so it can't flicker. Decorative flowers/petals deliberately don't use this,
+   only real text/card content. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Glassmorphism card — Section 4 (date) only */
+.glass-card {
+  background: rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 8px 32px rgba(62, 53, 47, 0.12);
+}
+
+/* Wishes marquee (Section 6) */
+.marquee-row {
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.marquee-track {
+  display: flex;
+  gap: 1rem;
+  width: max-content;
+  animation-name: marquee-left;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.marquee-track.reverse {
+  animation-name: marquee-right;
+}
+
+.marquee-track.paused {
+  animation-play-state: paused;
+}
+
+/* Desktop: hover also pauses, in addition to the click/tap toggle handled in Alpine */
+@media (hover: hover) {
+  .marquee-row:hover .marquee-track {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes marquee-left {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+@keyframes marquee-right {
+  from { transform: translateX(-50%); }
+  to   { transform: translateX(0); }
+}
+
+.wish-card {
+  flex: 0 0 auto;
+  width: 240px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid #D8C7B0;
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+/* Honeypot field: hidden from real guests, left in the tab/DOM flow so bots that
+   auto-fill every input still trip it */
+.hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Sticky bottom nav buttons — ivory icons/text read cleanly against the solid
+   bg-gold nav bar (Tailwind class on the <nav> itself) */
+.nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.65rem 0;
+  color: #FAF8F4;
+}
+
+.nav-icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
+}
+
+.nav-label {
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+}
+
+/* Bigger-icon/smaller-text buttons for the Calendar + Lokasi panels (grid layout,
+   2 columns) — brand icons (Google Calendar/Apple/Google Maps/Waze) sit on top,
+   label underneath */
+.icon-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1.25rem 0.5rem;
+  border: 1px solid #D8C7B0;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.5);
+  transition: background-color 0.2s ease;
+}
+
+.icon-btn:hover {
+  background: #C9A66B;
+}
+
+.icon-btn:hover .icon-btn-label {
+  color: white;
+}
+
+.icon-btn-img {
+  width: 2rem;
+  height: 2rem;
+}
+
+.icon-btn-label {
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.75rem;
+  color: #3E352F;
+  text-align: center;
+}
+
+/* Falling petals (Section 2 onward) */
+.petal {
+  position: absolute;
+  top: -8vh;
+  border-radius: 0 100% 0 100%;
+  animation-name: petal-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes petal-fall {
+  0%   { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+  8%   { opacity: 0.9; }
+  100% { transform: translateY(115vh) translateX(var(--sway, 40px)) rotate(360deg); opacity: 0.3; }
+}
